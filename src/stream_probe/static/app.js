@@ -18,6 +18,7 @@
       activeStreamName: null,
       hlsInstance: null,
       dashInstance: null,
+      dashMode: "stable",
     },
   };
 
@@ -61,6 +62,7 @@
     playerStandbyText: document.getElementById("player-standby-text"),
     playerLoadBtn: document.getElementById("player-load-btn"),
     playerStopBtn: document.getElementById("player-stop-btn"),
+    dashModeToggle: document.getElementById("dash-mode-toggle"),
     latencyChart: document.getElementById("latency-chart"),
     inspUptime: document.getElementById("insp-uptime"),
     inspTelemetryGrid: document.getElementById("insp-telemetry-grid"),
@@ -401,6 +403,7 @@
     el.inspName.textContent = selected.stream;
     el.inspUrl.textContent = selected.url;
     el.inspUrl.title = selected.url;
+    el.dashModeToggle.hidden = selected.protocol !== "dash";
 
     if (state.player.activeStreamName && state.player.activeStreamName !== selected.stream) {
       stopPreviewPlayer();
@@ -546,10 +549,34 @@
 
     if (selected.protocol === "dash" && window.dashjs) {
       const dashPlayer = window.dashjs.MediaPlayer().create();
+      const isLL = state.player.dashMode === "low-latency";
+      dashPlayer.updateSettings({
+        streaming: {
+          lowLatencyEnabled: isLL,
+          delay: isLL
+            ? { useSuggestedPresentationDelay: true }
+            : { liveDelay: 10, useSuggestedPresentationDelay: false },
+          liveCatchup: {
+            enabled: isLL,
+          },
+          buffer: isLL
+            ? { fastSwitchEnabled: true }
+            : {
+                stableBufferTime: 10,
+                bufferTimeAtTopQualityLongForm: 15,
+                fastSwitchEnabled: true,
+              },
+          abr: {
+            initialBitrate: { video: 2200 },
+          },
+          retryAttempts: { MediaSegment: 4, MPD: 3 },
+          retryIntervals: { MediaSegment: isLL ? 300 : 500, MPD: 500 },
+        },
+      });
       state.player.dashInstance = dashPlayer;
       dashPlayer.initialize(el.previewVideo, url, true);
       dashPlayer.on(window.dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
-        el.playerStatus.textContent = "Playing (DASH)";
+        el.playerStatus.textContent = isLL ? "Playing (LL-DASH)" : "Playing (DASH · 10s buffer)";
       });
       dashPlayer.on(window.dashjs.MediaPlayer.events.ERROR, () => {
         el.playerStatus.textContent = "Playback error (CORS or unsupported codec)";
@@ -823,6 +850,18 @@
 
     el.playerLoadBtn.addEventListener("click", startPreviewPlayer);
     el.playerStopBtn.addEventListener("click", stopPreviewPlayer);
+
+    document.querySelectorAll("[data-dash-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.player.dashMode = btn.dataset.dashMode;
+        document.querySelectorAll("[data-dash-mode]").forEach((b) => {
+          b.classList.toggle("is-active", b.dataset.dashMode === state.player.dashMode);
+        });
+        if (state.player.activeStreamName) {
+          startPreviewPlayer();
+        }
+      });
+    });
 
     document.querySelectorAll("[data-sim-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {

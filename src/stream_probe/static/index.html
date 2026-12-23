@@ -241,7 +241,13 @@
               </div>
             </div>
             <div class="player-toolbar">
-              <button id="player-stop-btn" type="button" class="btn btn--secondary btn--sm" hidden>Stop preview</button>
+              <div class="player-toolbar__left">
+                <button id="player-stop-btn" type="button" class="btn btn--secondary btn--sm" hidden>Stop preview</button>
+                <div id="dash-mode-toggle" class="segmented segmented--sm" role="group" aria-label="DASH buffer mode" hidden>
+                  <button type="button" class="segmented__btn is-active" data-dash-mode="stable">Stable (10s)</button>
+                  <button type="button" class="segmented__btn" data-dash-mode="low-latency">LL-DASH</button>
+                </div>
+              </div>
               <span id="player-hint" class="player-hint">Plays in browser via hls.js / dash.js when CORS is enabled.</span>
             </div>
           </section>
