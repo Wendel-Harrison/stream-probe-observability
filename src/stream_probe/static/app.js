@@ -6,7 +6,6 @@
 
   const state = {
     data: null,
-    filterType: "all",
     filterProtocol: "all",
     searchQuery: "",
     selectedStream: null,
@@ -22,7 +21,6 @@
     },
   };
 
-  // DOM References
   const el = {
     utcClock: document.getElementById("utc-clock"),
     liveDot: document.getElementById("live-dot"),
@@ -47,9 +45,9 @@
     streamList: document.getElementById("stream-list"),
     inspectorEmpty: document.getElementById("inspector-empty"),
     inspectorContent: document.getElementById("inspector-content"),
-    inspStatePill: document.getElementById("insp-state-pill"),
-    inspProtoBadge: document.getElementById("insp-proto-badge"),
-    inspTypeBadge: document.getElementById("insp-type-badge"),
+    inspStateDot: document.getElementById("insp-state-dot"),
+    inspStateText: document.getElementById("insp-state-text"),
+    inspMetaText: document.getElementById("insp-meta-text"),
     inspName: document.getElementById("insp-name"),
     inspUrl: document.getElementById("insp-url"),
     copyUrlBtn: document.getElementById("copy-url-btn"),
@@ -63,12 +61,11 @@
     playerStandbyText: document.getElementById("player-standby-text"),
     playerLoadBtn: document.getElementById("player-load-btn"),
     playerStopBtn: document.getElementById("player-stop-btn"),
-    playerHint: document.getElementById("player-hint"),
     latencyChart: document.getElementById("latency-chart"),
     inspUptime: document.getElementById("insp-uptime"),
     inspTelemetryGrid: document.getElementById("insp-telemetry-grid"),
     simPanel: document.getElementById("sim-panel"),
-    simModeBadge: document.getElementById("sim-mode-badge"),
+    simModeText: document.getElementById("sim-mode-text"),
     simFeedback: document.getElementById("sim-feedback"),
     inspLogBody: document.getElementById("insp-log-body"),
     tooltip: document.getElementById("tick-tooltip"),
@@ -126,22 +123,18 @@
   }
 
   function browserPlayableUrl(stream) {
-    // Rewrite Docker internal simulator hostname so the browser on host can play it
     if (stream.url.includes("://fault-simulator:")) {
       return stream.url.replace("://fault-simulator:", `://${window.location.hostname}:`);
     }
     return stream.url;
   }
 
-  // Sync URL query params for deep-linking filters & selected stream
   function loadStateFromUrl() {
     const params = new URLSearchParams(window.location.search);
-    const type = params.get("type");
     const proto = params.get("protocol");
     const q = params.get("q");
     const stream = params.get("stream");
 
-    if (type && ["all", "live", "vod"].includes(type)) state.filterType = type;
     if (proto && ["all", "hls", "dash"].includes(proto)) state.filterProtocol = proto;
     if (q) {
       state.searchQuery = q;
@@ -154,7 +147,6 @@
 
   function syncUrlState() {
     const params = new URLSearchParams();
-    if (state.filterType !== "all") params.set("type", state.filterType);
     if (state.filterProtocol !== "all") params.set("protocol", state.filterProtocol);
     if (state.searchQuery.trim()) params.set("q", state.searchQuery.trim());
     if (state.selectedStream) params.set("stream", state.selectedStream);
@@ -164,9 +156,6 @@
   }
 
   function updateFilterButtonStates() {
-    document.querySelectorAll("[data-filter-type]").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.filterType === state.filterType);
-    });
     document.querySelectorAll("[data-filter-protocol]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.filterProtocol === state.filterProtocol);
     });
@@ -176,11 +165,10 @@
     const streams = state.data?.streams || [];
     const q = state.searchQuery.trim().toLowerCase();
     return streams.filter((s) => {
-      if (state.filterType !== "all" && s.stream_type !== state.filterType) return false;
       if (state.filterProtocol !== "all" && s.protocol !== state.filterProtocol) return false;
       if (q) {
         const tagStr = Object.values(s.tags || {}).join(" ").toLowerCase();
-        const hay = `${s.stream} ${s.protocol} ${s.stream_type} ${tagStr}`.toLowerCase();
+        const hay = `${s.stream} ${s.protocol} ${tagStr}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -222,7 +210,7 @@
             <button type="button" class="incident-chip${warnCls}" data-jump-stream="${escapeHtml(a.stream)}">
               <span class="incident-chip__tag">${escapeHtml(a.name)}</span>
               <span>${escapeHtml(a.stream)}</span>
-              <span class="mono" style="color: var(--text-secondary)">${escapeHtml(a.summary)}</span>
+              <span class="incident-chip__summary">${escapeHtml(a.summary)}</span>
             </button>
           </li>
         `;
@@ -246,7 +234,6 @@
       return;
     }
 
-    // Auto-select first stream on initial load if none selected
     if (!state.selectedStream || !state.data.streams.some((s) => s.stream === state.selectedStream)) {
       state.selectedStream = streams[0].stream;
       syncUrlState();
@@ -287,23 +274,25 @@
         const seqVal = s.media_sequence !== null && s.media_sequence !== undefined ? String(s.media_sequence) : "—";
         const oldestUtc = ticks.length > 0 ? `${formatUtcTime(ticks[0].timestamp_utc)} UTC` : "Waiting…";
         const newestUtc = ticks.length > 0 ? `${formatUtcTime(ticks[ticks.length - 1].timestamp_utc)} UTC` : "—";
+        const protoName = s.protocol === "dash" ? "MPEG-DASH" : "HLS";
 
         return `
           <article class="stream-rail${selected}" role="listitem" data-rail-stream="${escapeHtml(s.stream)}">
             <div class="stream-rail__head">
-              <div class="stream-rail__meta">
+              <div class="stream-rail__identity">
                 <button type="button" class="stream-rail__select" data-select-stream="${escapeHtml(s.stream)}">
+                  <span class="status-dot status-dot--${sc}" aria-hidden="true"></span>
                   <span class="stream-rail__name">${escapeHtml(s.stream)}</span>
                 </button>
-                <span class="state-pill state-pill--${sc}">${escapeHtml(stateLabel(s))}</span>
-                <span class="meta-badge mono">${escapeHtml(s.protocol.toUpperCase())}</span>
-                <span class="meta-badge">${escapeHtml(s.stream_type === "live" ? "Live" : "VOD")}</span>
+                <span class="status-text status-text--${sc}">${escapeHtml(stateLabel(s))}</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span class="meta-plain">${escapeHtml(protoName)}</span>
               </div>
 
-              <div class="telemetry-inline">
-                <span class="telemetry-inline__item">Seg <strong class="tabular">${escapeHtml(segLat)}</strong></span>
-                <span class="telemetry-inline__item">Seq <strong class="tabular">${escapeHtml(seqVal)}</strong></span>
-                <span class="telemetry-inline__item">ABR <strong class="tabular">${escapeHtml(s.abr_variants_count)}</strong></span>
+              <div class="telemetry-inline tabular">
+                <span class="telemetry-inline__item">Seg <strong>${escapeHtml(segLat)}</strong></span>
+                <span class="telemetry-inline__item">Seq <strong>${escapeHtml(seqVal)}</strong></span>
+                <span class="telemetry-inline__item">ABR <strong>${escapeHtml(s.abr_variants_count)}</strong></span>
                 <span class="telemetry-inline__item"><strong>${escapeHtml(codecSummary)}</strong></span>
                 <span class="telemetry-inline__item"><strong>${escapeHtml(audioOk)}</strong></span>
               </div>
@@ -313,7 +302,7 @@
               <div class="segment-strip" role="group" aria-label="Segment health timeline for ${escapeHtml(s.stream)}">
                 ${emptySlots}${filledSlots}
               </div>
-              <div class="segment-strip__axis mono tabular">
+              <div class="segment-strip__axis tabular">
                 <span>${escapeHtml(oldestUtc)}</span>
                 <span>${escapeHtml(ticks.length)}/${escapeHtml(capacity)} samples · Uptime ${escapeHtml(s.uptime_percent ?? 100)}%</span>
                 <span>Live edge · ${escapeHtml(newestUtc)}</span>
@@ -324,7 +313,6 @@
       })
       .join("");
 
-    // Preserve keyboard focus across 3s live refreshes
     const active = document.activeElement;
     let restoreSelector = null;
     if (active && el.streamList.contains(active)) {
@@ -345,7 +333,7 @@
 
   function renderLatencyChart(ticks) {
     if (!ticks || ticks.length < 2) {
-      el.latencyChart.innerHTML = `<div class="empty-state" style="padding: 26px 8px;">Collecting latency history…</div>`;
+      el.latencyChart.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:12.5px;">Collecting latency history…</div>`;
       return;
     }
 
@@ -374,17 +362,17 @@
     const anomalyDots = ticks
       .map((t, i) => {
         if (t.state !== "error" && t.state !== "stall") return "";
-        const fill = t.state === "stall" ? "#F97316" : "#EF4444";
+        const fill = t.state === "stall" ? "#EA580C" : "#DC2626";
         return `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(t.segment_latency_ms ?? 0).toFixed(1)}" r="3.2" fill="${fill}" />`;
       })
       .join("");
 
     el.latencyChart.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-        <line x1="${padX}" y1="${warnY}" x2="${w - padX}" y2="${warnY}" stroke="rgba(245,158,11,0.45)" stroke-dasharray="3 3" stroke-width="1" />
-        <text x="${w - padX}" y="${Math.max(10, Number(warnY) - 3)}" fill="#93A4BA" font-family="JetBrains Mono, monospace" font-size="9" text-anchor="end">1.5 s warn</text>
+        <line x1="${padX}" y1="${warnY}" x2="${w - padX}" y2="${warnY}" stroke="rgba(217,119,6,0.45)" stroke-dasharray="3 3" stroke-width="1" />
+        <text x="${w - padX}" y="${Math.max(10, Number(warnY) - 3)}" fill="#64748B" font-family="Inter, sans-serif" font-size="9.5" text-anchor="end">1.5 s warn</text>
         <path d="${manPath}" fill="none" stroke="#94A3B8" stroke-dasharray="4 3" stroke-width="1.3" />
-        <path d="${segPath}" fill="none" stroke="#38BDF8" stroke-width="1.8" />
+        <path d="${segPath}" fill="none" stroke="#2563EB" stroke-width="1.8" />
         ${anomalyDots}
       </svg>
     `;
@@ -404,15 +392,16 @@
     el.inspectorContent.hidden = false;
 
     const sc = stateClass(selected.state);
-    el.inspStatePill.className = `state-pill state-pill--${sc}`;
-    el.inspStatePill.textContent = stateLabel(selected);
-    el.inspProtoBadge.textContent = selected.protocol.toUpperCase();
-    el.inspTypeBadge.textContent = selected.stream_type === "live" ? "Live" : "VOD";
+    el.inspStateDot.className = `status-dot status-dot--${sc}`;
+    el.inspStateText.className = `status-text status-text--${sc}`;
+    el.inspStateText.textContent = stateLabel(selected);
+    const protoName = selected.protocol === "dash" ? "MPEG-DASH" : "HLS";
+    const modeName = selected.stream_type === "live" ? "Live" : "VOD";
+    el.inspMetaText.textContent = `${protoName} · ${modeName}`;
     el.inspName.textContent = selected.stream;
     el.inspUrl.textContent = selected.url;
     el.inspUrl.title = selected.url;
 
-    // Stop active preview player if user switched to a different stream
     if (state.player.activeStreamName && state.player.activeStreamName !== selected.stream) {
       stopPreviewPlayer();
     }
@@ -462,7 +451,6 @@
       )
       .join("");
 
-    // Recent probe log (latest 8 reversed)
     const recent = (selected.history || []).slice(-8).reverse();
     el.inspLogBody.innerHTML = recent
       .map((t) => {
@@ -471,7 +459,7 @@
         return `
           <tr>
             <td>${escapeHtml(formatUtcTime(t.timestamp_utc))}</td>
-            <td><span class="state-pill state-pill--${tc}" style="padding:1px 6px;font-size:10.5px">${escapeHtml(t.state)}</span></td>
+            <td><span class="table-status status-text--${tc}"><span class="status-dot status-dot--${tc}" aria-hidden="true"></span>${escapeHtml(t.state)}</span></td>
             <td>${escapeHtml(t.media_sequence ?? "—")}</td>
             <td>${escapeHtml(httpCode)}</td>
             <td>${escapeHtml(t.segment_latency_ms !== null ? Math.round(t.segment_latency_ms) : "—")}</td>
@@ -487,13 +475,12 @@
       return;
     }
     el.simPanel.hidden = false;
-    el.simModeBadge.textContent = state.simulator.mode || "healthy";
+    el.simModeText.textContent = `Mode: ${state.simulator.mode || "healthy"}`;
     document.querySelectorAll("[data-sim-mode]").forEach((btn) => {
       btn.classList.toggle("is-current", btn.dataset.simMode === state.simulator.mode);
     });
   }
 
-  // On-demand Live Video Preview Player (hls.js & dash.js)
   function stopPreviewPlayer() {
     if (state.player.hlsInstance) {
       state.player.hlsInstance.destroy();
@@ -508,7 +495,7 @@
     el.previewVideo.load();
     state.player.activeStreamName = null;
     el.playerStandby.hidden = false;
-    el.playerStandbyText.textContent = "Player on standby to save bandwidth.";
+    el.playerStandbyText.textContent = "Player is idle until loaded.";
     el.playerStopBtn.hidden = true;
     el.playerStatus.textContent = "Standby";
   }
@@ -575,7 +562,6 @@
     el.playerStatus.textContent = "Unavailable";
   }
 
-  // Tooltip for Segment Ticks
   function showTickTooltip(button) {
     const streamName = button.dataset.stream;
     const idx = Number(button.dataset.tickIdx);
@@ -586,8 +572,11 @@
     const sc = stateClass(tick.state);
     el.tooltip.innerHTML = `
       <div class="tick-tooltip__top">
-        <strong class="mono">${escapeHtml(formatUtcTime(tick.timestamp_utc))} UTC</strong>
-        <span class="state-pill state-pill--${sc}">${escapeHtml(tick.state)}</span>
+        <strong class="tabular">${escapeHtml(formatUtcTime(tick.timestamp_utc))} UTC</strong>
+        <span class="table-status status-text--${sc}">
+          <span class="status-dot status-dot--${sc}" aria-hidden="true"></span>
+          ${escapeHtml(tick.state)}
+        </span>
       </div>
       <div class="tick-tooltip__grid">
         <span class="tick-tooltip__k">Sequence</span>
@@ -630,7 +619,6 @@
     el.tooltip.hidden = true;
   }
 
-  // Polling & Data Fetching
   async function fetchTelemetry() {
     try {
       const resp = await fetch("/api/v1/history", { cache: "no-store" });
@@ -677,8 +665,7 @@
       el.simFeedback.textContent =
         mode === "stall"
           ? "Stall injected: sequence frozen (alert triggers after 12 s threshold)."
-          : `Simulator mode switched to "${data.mode}".`;
-      // Focus local-fault-simulator rail so the operator sees it immediately
+          : `Simulator switched to "${data.mode}".`;
       if ((state.data?.streams || []).some((s) => s.stream === "local-fault-simulator")) {
         selectStream("local-fault-simulator");
       }
@@ -730,9 +717,7 @@
     el.utcClock.textContent = `${now.toISOString().slice(11, 19)} UTC`;
   }
 
-  // Event Wiring
   function bindEvents() {
-    // Point Grafana & Prometheus links to the same hostname as the NOC UI
     const host = window.location.hostname || "localhost";
     el.grafanaLink.href = `http://${host}:3000`;
     el.prometheusLink.href = `http://${host}:9090/alerts`;
@@ -761,16 +746,6 @@
       }
     });
 
-    document.querySelectorAll("[data-filter-type]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.filterType = btn.dataset.filterType;
-        updateFilterButtonStates();
-        syncUrlState();
-        renderStreamWall();
-        renderInspector();
-      });
-    });
-
     document.querySelectorAll("[data-filter-protocol]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.filterProtocol = btn.dataset.filterProtocol;
@@ -788,7 +763,6 @@
       renderInspector();
     });
 
-    // Event delegation on Stream Wall (selection + tick tooltips)
     el.streamList.addEventListener("click", (evt) => {
       const tickBtn = evt.target.closest(".tick[data-stream]");
       if (tickBtn) {
@@ -862,7 +836,6 @@
     });
   }
 
-  // Boot
   loadStateFromUrl();
   bindEvents();
   updateUtcClock();

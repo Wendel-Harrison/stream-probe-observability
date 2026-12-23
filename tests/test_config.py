@@ -13,10 +13,9 @@ from stream_probe.config import AppConfig, GlobalConfig, StreamTarget, load_conf
 def test_load_default_targets_yaml() -> None:
     cfg = load_config(Path("config/targets.yaml"))
     assert isinstance(cfg, AppConfig)
-    assert len(cfg.enabled_streams) >= 5
+    assert len(cfg.enabled_streams) >= 1
     names = {s.name for s in cfg.streams}
-    assert "unified-live-hls" in names
-    assert "dashif-livesim2" in names
+    assert "unified-live-dash" in names
     assert "local-fault-simulator" in names
     # Fault simulator is disabled by default unless PROBE_ENABLE_STREAMS is set
     sim = next(s for s in cfg.streams if s.name == "local-fault-simulator")
@@ -46,7 +45,7 @@ def test_probe_extra_config_path_merges_local_streams(
     cfg = load_config(Path("config/targets.yaml"))
     names = {s.name for s in cfg.enabled_streams}
     assert "local-extra-dash" in names
-    assert "unified-live-hls" in names
+    assert "unified-live-dash" in names
 
 
 def test_auto_protocol_detection() -> None:

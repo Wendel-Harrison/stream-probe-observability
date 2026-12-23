@@ -1,6 +1,6 @@
 # stream-probe-observability target configuration
-# All default targets are public, free, industry-standard test streams.
-# No private IPs, internal URLs, or credentials should be committed here.
+# Public live reference streams (no private URLs or credentials committed here).
+# Add private/lab streams in config/targets.local.yaml (gitignored).
 
 global:
   probe_interval_seconds: 15
@@ -13,17 +13,6 @@ global:
   user_agent: "stream-probe-observability/0.1.0"
 
 streams:
-  - name: "unified-live-hls"
-    url: "https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8"
-    protocol: "hls"
-    stream_type: "live"
-    enabled: true
-    probe_interval_seconds: 10
-    stall_threshold_seconds: 20
-    tags:
-      provider: "unified-streaming"
-      tier: "live-reference"
-
   - name: "unified-live-dash"
     url: "https://demo.unified-streaming.com/k8s/live/stable/live.isml/.mpd"
     protocol: "dash"
@@ -35,50 +24,8 @@ streams:
       provider: "unified-streaming"
       tier: "live-reference"
 
-  - name: "dashif-livesim2"
-    url: "https://livesim2.dashif.org/livesim2/testpic_2s/Manifest.mpd"
-    protocol: "dash"
-    stream_type: "live"
-    enabled: true
-    probe_interval_seconds: 10
-    stall_threshold_seconds: 20
-    tags:
-      provider: "dash-if"
-      tier: "live-reference"
-
-  - name: "mux-bbb-hls"
-    url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
-    protocol: "hls"
-    stream_type: "vod"
-    enabled: true
-    probe_interval_seconds: 20
-    tags:
-      provider: "mux"
-      tier: "vod-abr"
-
-  - name: "apple-bipbop-fmp4-hls"
-    url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
-    protocol: "hls"
-    stream_type: "vod"
-    enabled: true
-    probe_interval_seconds: 20
-    tags:
-      provider: "apple"
-      tier: "vod-cmaf"
-
-  - name: "akamai-bbb-dash"
-    url: "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd"
-    protocol: "dash"
-    stream_type: "vod"
-    enabled: true
-    probe_interval_seconds: 20
-    tags:
-      provider: "akamai"
-      tier: "vod-abr"
-
-  # Uncomment or enable when running the local fault simulator:
-  #   docker compose --profile demo up -d
-  #   OR python scripts/simulate-fault.py --port 8089
+  # Enabled automatically when running `make up-demo` or setting:
+  #   PROBE_ENABLE_STREAMS=local-fault-simulator
   - name: "local-fault-simulator"
     url: "http://fault-simulator:8089/live/master.m3u8"
     protocol: "hls"
