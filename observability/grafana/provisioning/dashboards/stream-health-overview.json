@@ -133,6 +133,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "sum(stream_probe_live_stalled{protocol=~\"$protocol\", stream=~\"$stream\"} == 1) or vector(0)",
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -250,6 +251,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "sum(increase(stream_probe_http_requests_total{protocol=~\"$protocol\", stream=~\"$stream\", status_class=~\"4xx|5xx|error\"}[5m])) or vector(0)",
+          "instant": true,
           "refId": "A"
         }
       ],
@@ -301,6 +303,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "stream_probe_up{protocol=~\"$protocol\", stream=~\"$stream\"}",
+          "instant": true,
           "legendFormat": "{{stream}} ({{protocol}} · {{stream_type}})",
           "refId": "A"
         }
@@ -342,6 +345,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "stream_probe_stall_duration_seconds{protocol=~\"$protocol\", stream=~\"$stream\"}",
+          "instant": true,
           "legendFormat": "{{stream}} ({{protocol}})",
           "refId": "A"
         }
