@@ -128,7 +128,7 @@ class AppConfig(BaseModel):
 
 
 def load_config(config_path: str | Path) -> AppConfig:
-    """Load, validate, and apply optional env overrides to a YAML targets config."""
+    """Load, validate, and apply optional local override file and env overrides."""
     path = Path(config_path)
     if not path.is_file():
         raise FileNotFoundError(f"Configuration file not found: {path}")
@@ -138,6 +138,25 @@ def load_config(config_path: str | Path) -> AppConfig:
 
     if not isinstance(raw, dict):
         raise ValueError(f"Configuration root in {path} must be a YAML mapping")
+
+    # Optionally merge extra gitignored local stream targets (e.g. config/targets.local.yaml)
+    extra_config_raw = os.getenv("PROBE_EXTRA_CONFIG_PATH", "").strip()
+    if extra_config_raw:
+        extra_path = Path(extra_config_raw)
+        if extra_path.is_file():
+            with extra_path.open("r", encoding="utf-8") as handle:
+                extra_data = yaml.safe_load(handle) or {}
+            if isinstance(extra_data, dict) and isinstance(extra_data.get("streams"), list):
+                base_streams = list(raw.get("streams") or [])
+                by_name = {
+                    s.get("name"): idx for idx, s in enumerate(base_streams) if isinstance(s, dict)
+                }
+                for item in extra_data["streams"]:
+                    if isinstance(item, dict) and item.get("name") in by_name:
+                        base_streams[by_name[item["name"]]] = item
+                    else:
+                        base_streams.append(item)
+                raw = {**raw, "streams": base_streams}
 
     cfg = AppConfig.model_validate(raw)
 

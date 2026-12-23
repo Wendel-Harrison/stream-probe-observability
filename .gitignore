@@ -18,6 +18,8 @@ coverage.xml
 .env
 *.jsonl
 logs/
+*.local.yaml
+config/*.local.yaml
 
 # OS & Editors
 .DS_Store

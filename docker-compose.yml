@@ -9,6 +9,7 @@ services:
       - "9108:9108"
     environment:
       PROBE_CONFIG_PATH: /app/config/targets.yaml
+      PROBE_EXTRA_CONFIG_PATH: /app/config/targets.local.yaml
       PROBE_HTTP_HOST: 0.0.0.0
       PROBE_HTTP_PORT: "9108"
       PROBE_LOG_LEVEL: ${PROBE_LOG_LEVEL:-INFO}
@@ -16,7 +17,7 @@ services:
       PROBE_ENABLE_STREAMS: ${PROBE_ENABLE_STREAMS:-}
       PROBE_SIMULATOR_URL: http://fault-simulator:8089
     volumes:
-      - ./config/targets.yaml:/app/config/targets.yaml:ro
+      - ./config:/app/config:ro
       - probe_logs:/app/logs
     networks:
       - observability

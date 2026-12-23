@@ -242,9 +242,13 @@ def _resolve_segment_for_rep(
                     current_time += entries * dur
                     seg_count += entries
 
+                has_explicit_start = "startNumber" in tmpl.attrib
                 if is_live:
                     chosen_time = last_seg_start
-                    chosen_number = start_number + max(seg_count - 1, 0)
+                    if not has_explicit_start and "$Time$" in media_tmpl and last_seg_dur > 0:
+                        chosen_number = chosen_time // last_seg_dur
+                    else:
+                        chosen_number = start_number + max(seg_count - 1, 0)
                     chosen_dur_sec = (
                         (last_seg_dur / timescale) if timescale > 0 and last_seg_dur > 0 else None
                     )

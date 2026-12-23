@@ -11,3 +11,5 @@ logs
 *.jsonl
 .env
 .DS_Store
+*.local.yaml
+config/*.local.yaml

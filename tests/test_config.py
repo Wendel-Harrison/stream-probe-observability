@@ -30,6 +30,25 @@ def test_probe_enable_streams_env_override(monkeypatch: pytest.MonkeyPatch) -> N
     assert sim.enabled is True
 
 
+def test_probe_extra_config_path_merges_local_streams(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extra = tmp_path / "targets.local.yaml"
+    extra.write_text(
+        "streams:\n"
+        "  - name: local-extra-dash\n"
+        "    url: https://example.com/extra/manifest.mpd\n"
+        "    protocol: dash\n"
+        "    enabled: true\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PROBE_EXTRA_CONFIG_PATH", str(extra))
+    cfg = load_config(Path("config/targets.yaml"))
+    names = {s.name for s in cfg.enabled_streams}
+    assert "local-extra-dash" in names
+    assert "unified-live-hls" in names
+
+
 def test_auto_protocol_detection() -> None:
     hls = StreamTarget(name="s1", url="https://cdn.example.com/live/master.m3u8")
     dash = StreamTarget(name="s2", url="https://cdn.example.com/live/manifest.mpd")
