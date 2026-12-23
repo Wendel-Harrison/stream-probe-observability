@@ -58,9 +58,10 @@ Once running (takes ~15–20s for the initial probe cycle):
 
 | Service | URL | Credentials / Notes |
 | :--- | :--- | :--- |
-| **Grafana Dashboard** | http://localhost:3000 | `admin` / `admin` — auto-opens **Stream Probe — HLS & MPEG-DASH Health Overview** |
+| **Broadcast NOC Web UI** | http://localhost:9108 | Touchstream-inspired live segment timeline strips, inspector, `hls.js`/`dash.js` preview & chaos controls |
+| **Grafana Dashboard** | http://localhost:3000 | `admin` / `admin` — auto-opens **Stream Probe — HLS & MPEG-DASH Health Overview** (including Active Alerts) |
 | **Prometheus & Alerts** | http://localhost:9090/alerts | Scrapes `stream-probe:9108` every 10s + evaluates 8 alert rules |
-| **Live JSON Status API** | http://localhost:9108/api/v1/status | Fleet summary, latencies, ABR variants & `ffprobe` codecs |
+| **Live JSON APIs** | http://localhost:9108/api/v1/history | Fleet summary, 60-cycle segment tick history, active alerts & `ffprobe` codecs (`/api/v1/status` for snapshot) |
 | **Prometheus Metrics** | http://localhost:9108/metrics | Raw OpenMetrics / Prometheus exposition |
 | **Health / Readiness** | http://localhost:9108/healthz | Liveness (`/healthz`) and readiness (`/readyz`) probes |
 

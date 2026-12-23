@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en" style="color-scheme: dark;">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0D1117" />
+  <title>Stream Probe NOC — HLS &amp; MPEG-DASH Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#stream-wall">Skip to stream monitor</a>
+
+  <header class="topbar" role="banner">
+    <div class="topbar__inner">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h3l2.5-7 4 14 3-9 2 4H22" />
+          </svg>
+        </span>
+        <div class="brand__text">
+          <h1 class="brand__title">Stream Probe NOC</h1>
+          <span class="brand__subtitle">Synthetic HLS &amp; MPEG-DASH Telemetry</span>
+        </div>
+      </div>
+
+      <div class="topbar__controls">
+        <div class="live-status" aria-live="polite">
+          <span id="live-dot" class="live-dot live-dot--active" aria-hidden="true"></span>
+          <span id="poll-status-text" class="mono tabular">Live · 3s</span>
+          <span class="divider-pipe" aria-hidden="true">|</span>
+          <time id="utc-clock" class="mono tabular" title="Current UTC wall clock">--:--:-- UTC</time>
+        </div>
+
+        <button
+          id="toggle-poll-btn"
+          type="button"
+          class="btn btn--ghost"
+          aria-pressed="false"
+          title="Pause or resume live polling"
+        >
+          <svg id="poll-icon-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="poll-icon-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+            <polygon points="6,4 20,12 6,20" />
+          </svg>
+          <span id="toggle-poll-label">Pause</span>
+        </button>
+
+        <nav class="topbar__links" aria-label="Observability tools">
+          <a id="grafana-link" class="nav-link" href="http://localhost:3000" target="_blank" rel="noopener noreferrer">
+            Grafana
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </a>
+          <a id="prometheus-link" class="nav-link" href="http://localhost:9090/alerts" target="_blank" rel="noopener noreferrer">
+            Alerts
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </a>
+          <a class="nav-link mono" href="/metrics" target="_blank" rel="noopener noreferrer">/metrics</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- Fleet KPI Summary Rail -->
+    <section class="summary-rail" aria-label="Fleet status summary">
+      <div class="summary-cell">
+        <span class="summary-cell__label">Monitored streams</span>
+        <span id="kpi-total" class="summary-cell__value mono tabular">0</span>
+      </div>
+      <div class="summary-cell summary-cell--ok">
+        <span class="summary-cell__label">Healthy</span>
+        <span id="kpi-healthy" class="summary-cell__value mono tabular">0</span>
+      </div>
+      <div class="summary-cell summary-cell--warn">
+        <span class="summary-cell__label">High latency</span>
+        <span id="kpi-degraded" class="summary-cell__value mono tabular">0</span>
+      </div>
+      <div class="summary-cell summary-cell--stall">
+        <span class="summary-cell__label">Live stalls</span>
+        <span id="kpi-stalled" class="summary-cell__value mono tabular">0</span>
+      </div>
+      <div class="summary-cell summary-cell--error">
+        <span class="summary-cell__label">Unhealthy / Down</span>
+        <span id="kpi-down" class="summary-cell__value mono tabular">0</span>
+      </div>
+      <div class="summary-cell summary-cell--meta">
+        <span class="summary-cell__label">Last sample</span>
+        <span id="kpi-updated" class="summary-cell__value summary-cell__value--sm mono tabular">Connecting…</span>
+      </div>
+    </section>
+
+    <!-- Active Incidents Banner -->
+    <section id="incident-banner" class="incident-banner" aria-live="polite" hidden>
+      <div class="incident-banner__head">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <strong id="incident-banner-title">Active stream incidents</strong>
+      </div>
+      <ul id="incident-list" class="incident-list"></ul>
+    </section>
+
+    <!-- Filter Toolbar & Segment Legend -->
+    <section class="toolbar" aria-label="Stream filters and segment legend">
+      <div class="toolbar__filters">
+        <div class="segmented" role="group" aria-label="Filter by stream mode">
+          <button type="button" class="segmented__btn is-active" data-filter-type="all">All</button>
+          <button type="button" class="segmented__btn" data-filter-type="live">Live</button>
+          <button type="button" class="segmented__btn" data-filter-type="vod">VOD</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Filter by protocol">
+          <button type="button" class="segmented__btn is-active" data-filter-protocol="all">All protocols</button>
+          <button type="button" class="segmented__btn" data-filter-protocol="hls">HLS</button>
+          <button type="button" class="segmented__btn" data-filter-protocol="dash">MPEG-DASH</button>
+        </div>
+
+        <div class="search-box">
+          <label for="stream-search" class="sr-only">Filter streams by name or tag</label>
+          <svg class="search-box__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            id="stream-search"
+            name="q"
+            type="search"
+            class="search-box__input"
+            placeholder="Filter by stream or tag…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+
+      <div class="legend" aria-label="Segment tick status legend">
+        <span class="legend__item">
+          <span class="legend__swatch tick--healthy" aria-hidden="true"></span>
+          Healthy
+        </span>
+        <span class="legend__item">
+          <span class="legend__swatch tick--warn" aria-hidden="true"></span>
+          Slow (&ge;1.5&nbsp;s)
+        </span>
+        <span class="legend__item">
+          <span class="legend__swatch tick--stall" aria-hidden="true"></span>
+          Live stall
+        </span>
+        <span class="legend__item">
+          <span class="legend__swatch tick--error" aria-hidden="true"></span>
+          HTTP / timeout
+        </span>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Broadcast Workspace -->
+    <main id="stream-wall" class="workspace">
+      <!-- Left: Stream Monitor Wall -->
+      <section class="monitor-wall" aria-label="Stream segment monitor wall">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-header__title">Segment timeline monitor</h2>
+            <p class="panel-header__desc">Each bar represents one probe cycle (oldest left, live edge right). Select a stream or bar to inspect.</p>
+          </div>
+          <span id="visible-count" class="mono tabular panel-header__meta">0 streams</span>
+        </div>
+
+        <div id="stream-list" class="stream-list" role="list">
+          <div class="empty-state">
+            <p>Waiting for initial stream telemetry…</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Stream Inspector & Controls -->
+      <aside id="inspector" class="inspector" aria-label="Selected stream inspector">
+        <div id="inspector-empty" class="empty-state">
+          <p>Select any stream rail on the left to inspect its media telemetry, latency chart, and live playback preview.</p>
+        </div>
+
+        <div id="inspector-content" class="inspector__body" hidden>
+          <div class="inspector__header">
+            <div class="inspector__title-wrap">
+              <div class="inspector__badges">
+                <span id="insp-state-pill" class="state-pill state-pill--healthy">Healthy</span>
+                <span id="insp-proto-badge" class="meta-badge mono">HLS</span>
+                <span id="insp-type-badge" class="meta-badge">Live</span>
+              </div>
+              <h2 id="insp-name" class="inspector__title">stream-name</h2>
+            </div>
+
+            <div class="inspector__actions">
+              <button id="copy-url-btn" type="button" class="btn btn--ghost btn--sm">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <span id="copy-url-label">Copy URL</span>
+              </button>
+            </div>
+          </div>
+
+          <p id="insp-url" class="inspector__url mono" title=""></p>
+
+          <!-- Error Callout (only shown on fault/stall) -->
+          <div id="insp-error-box" class="error-callout" role="alert" hidden>
+            <strong id="insp-error-type">Stream fault</strong>
+            <p id="insp-error-msg"></p>
+          </div>
+
+          <!-- On-demand Live Preview Player -->
+          <section class="insp-section" aria-label="Live video preview">
+            <div class="insp-section__head">
+              <h3 class="insp-section__title">Live preview</h3>
+              <span id="player-status" class="mono player-status">Standby</span>
+            </div>
+            <div class="player-frame">
+              <video id="preview-video" class="player-video" controls playsinline muted></video>
+              <div id="player-standby" class="player-standby">
+                <div class="color-bars" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <p id="player-standby-text" class="player-standby__text">Player on standby to save bandwidth.</p>
+                <button id="player-load-btn" type="button" class="btn btn--primary btn--sm">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <polygon points="6,4 20,12 6,20" />
+                  </svg>
+                  Load preview
+                </button>
+              </div>
+            </div>
+            <div class="player-toolbar">
+              <button id="player-stop-btn" type="button" class="btn btn--ghost btn--sm" hidden>Stop preview</button>
+              <span id="player-hint" class="player-hint">Uses hls.js / dash.js when CORS allows browser playback.</span>
+            </div>
+          </section>
+
+          <!-- Latency Trend SVG Chart -->
+          <section class="insp-section" aria-label="Latency trend">
+            <div class="insp-section__head">
+              <h3 class="insp-section__title">Latency trend (recent cycles)</h3>
+              <div class="spark-legend mono">
+                <span class="spark-legend__seg">Segment</span>
+                <span class="spark-legend__man">Manifest</span>
+              </div>
+            </div>
+            <div id="latency-chart" class="latency-chart" role="img" aria-label="Segment and manifest latency history chart"></div>
+          </section>
+
+          <!-- Telemetry & FFprobe Grid -->
+          <section class="insp-section" aria-label="Media and transport telemetry">
+            <div class="insp-section__head">
+              <h3 class="insp-section__title">Transport &amp; ffprobe inspection</h3>
+              <span id="insp-uptime" class="mono tabular insp-uptime">100% uptime</span>
+            </div>
+            <dl id="insp-telemetry-grid" class="telemetry-grid"></dl>
+          </section>
+
+          <!-- Integrated Chaos Fault Simulator Controls (only shown when simulator is reachable) -->
+          <section id="sim-panel" class="insp-section sim-panel" aria-label="Local fault simulator controls" hidden>
+            <div class="insp-section__head">
+              <h3 class="insp-section__title">Chaos fault simulator</h3>
+              <span id="sim-mode-badge" class="meta-badge mono">healthy</span>
+            </div>
+            <p class="sim-panel__desc">Inject controlled faults into <code>local-fault-simulator</code> to watch segment bars and alerts react in real time.</p>
+            <div class="sim-actions">
+              <button type="button" class="btn btn--sim btn--sim-ok" data-sim-mode="healthy">Healthy</button>
+              <button type="button" class="btn btn--sim btn--sim-stall" data-sim-mode="stall">Inject stall</button>
+              <button type="button" class="btn btn--sim btn--sim-error" data-sim-mode="http503">Inject HTTP 503</button>
+              <button type="button" class="btn btn--sim btn--sim-warn" data-sim-mode="latency" data-sim-delay="2.5">Latency 2.5&nbsp;s</button>
+            </div>
+            <p id="sim-feedback" class="sim-feedback mono" aria-live="polite"></p>
+          </section>
+
+          <!-- Recent Cycles Table -->
+          <section class="insp-section" aria-label="Recent segment probes">
+            <div class="insp-section__head">
+              <h3 class="insp-section__title">Recent probe log</h3>
+              <span class="mono panel-header__meta">Latest 8</span>
+            </div>
+            <div class="table-wrap">
+              <table class="probe-table">
+                <thead>
+                  <tr>
+                    <th scope="col">UTC</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Seq</th>
+                    <th scope="col">HTTP</th>
+                    <th scope="col">Seg ms</th>
+                  </tr>
+                </thead>
+                <tbody id="insp-log-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Floating Segment Tick Tooltip -->
+  <div id="tick-tooltip" class="tick-tooltip" role="tooltip" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

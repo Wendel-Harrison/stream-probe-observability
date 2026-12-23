@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import deque
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -103,6 +105,8 @@ class ProbeScheduler:
         self.stall_tracker = StallTracker()
         self._semaphore = asyncio.Semaphore(config.global_config.max_concurrency)
         self._latest_results: dict[str, ProbeResult] = {}
+        self._history_capacity = 60
+        self._history: dict[str, deque[dict[str, Any]]] = {}
         self._completed_probes = 0
 
     @property
@@ -112,22 +116,121 @@ class ProbeScheduler:
             return True
         return self._completed_probes > 0
 
-    def snapshot(self) -> dict[str, Any]:
-        """Return a JSON-serializable fleet status snapshot for /api/v1/status."""
+    def snapshot(self, *, include_history: bool = False) -> dict[str, Any]:
+        """Return a JSON-serializable fleet status snapshot for /api/v1/status & /api/v1/history."""
         results = [self._latest_results[name] for name in sorted(self._latest_results)]
         healthy_count = sum(1 for r in results if r.healthy)
+        degraded_count = sum(1 for r in results if r.health_state() == "warn")
         stalled_count = sum(1 for r in results if r.is_stalled)
+        active_alerts = self._compute_active_alerts(results)
+
+        streams_payload: list[dict[str, Any]] = []
+        for r in results:
+            item = r.to_dict()
+            ticks = list(self._history.get(r.stream_name, ()))
+            if ticks:
+                ok_ticks = sum(1 for t in ticks if t["healthy"])
+                item["uptime_percent"] = round((ok_ticks / len(ticks)) * 100.0, 1)
+                seg_lats = [
+                    t["segment_latency_ms"] for t in ticks if t["segment_latency_ms"] is not None
+                ]
+                item["avg_segment_latency_ms"] = (
+                    round(sum(seg_lats) / len(seg_lats), 1) if seg_lats else None
+                )
+            else:
+                item["uptime_percent"] = 100.0 if r.healthy else 0.0
+                item["avg_segment_latency_ms"] = (
+                    round(r.segment.latency_seconds * 1000, 1) if r.segment else None
+                )
+            if include_history:
+                item["history"] = ticks
+            streams_payload.append(item)
+
         return {
+            "server_time_utc": datetime.now(tz=UTC).isoformat(),
+            "history_capacity": self._history_capacity,
             "summary": {
                 "configured_streams": len(self.config.enabled_streams),
                 "reported_streams": len(results),
                 "healthy_streams": healthy_count,
+                "degraded_streams": degraded_count,
                 "unhealthy_streams": len(results) - healthy_count,
                 "stalled_streams": stalled_count,
+                "active_alerts_count": len(active_alerts),
                 "ffprobe_available": self.ffprobe.is_available,
             },
-            "streams": [r.to_dict() for r in results],
+            "alerts": active_alerts,
+            "streams": streams_payload,
         }
+
+    @staticmethod
+    def _compute_active_alerts(results: list[ProbeResult]) -> list[dict[str, Any]]:
+        """Derive live operational alerts directly from current probe results."""
+        alerts: list[dict[str, Any]] = []
+        now_iso = datetime.now(tz=UTC).isoformat()
+        for r in results:
+            if r.is_stalled:
+                alerts.append(
+                    {
+                        "name": "StreamStalled",
+                        "severity": "critical",
+                        "stream": r.stream_name,
+                        "protocol": r.protocol,
+                        "summary": f"Live manifest frozen for {r.stall_duration_seconds:.0f}s (seq {r.media_sequence})",
+                        "timestamp_utc": now_iso,
+                    }
+                )
+            elif not r.healthy:
+                alerts.append(
+                    {
+                        "name": "StreamDown",
+                        "severity": "critical",
+                        "stream": r.stream_name,
+                        "protocol": r.protocol,
+                        "summary": r.error or "Stream probe failed",
+                        "timestamp_utc": now_iso,
+                    }
+                )
+            else:
+                seg_lat = r.segment.latency_seconds if r.segment else 0.0
+                if r.manifest_latency_seconds >= 1.5:
+                    alerts.append(
+                        {
+                            "name": "HighManifestLatency",
+                            "severity": "warning",
+                            "stream": r.stream_name,
+                            "protocol": r.protocol,
+                            "summary": f"Manifest latency at {r.manifest_latency_seconds * 1000:.0f} ms (threshold 1500 ms)",
+                            "timestamp_utc": now_iso,
+                        }
+                    )
+                if seg_lat >= 2.0:
+                    alerts.append(
+                        {
+                            "name": "HighSegmentLatency",
+                            "severity": "warning",
+                            "stream": r.stream_name,
+                            "protocol": r.protocol,
+                            "summary": f"Segment download latency at {seg_lat * 1000:.0f} ms (threshold 2000 ms)",
+                            "timestamp_utc": now_iso,
+                        }
+                    )
+                if (
+                    r.media_info is not None
+                    and r.media_info.error is None
+                    and not r.media_info.has_audio
+                ):
+                    alerts.append(
+                        {
+                            "name": "MissingAudioTrack",
+                            "severity": "warning",
+                            "stream": r.stream_name,
+                            "protocol": r.protocol,
+                            "summary": "ffprobe detected no audio elementary stream",
+                            "timestamp_utc": now_iso,
+                        }
+                    )
+        return alerts
 
     async def probe_target(
         self,
@@ -196,6 +299,8 @@ class ProbeScheduler:
             result.segment.audio_init_content = None
 
         self._latest_results[target.name] = result
+        ring = self._history.setdefault(target.name, deque(maxlen=self._history_capacity))
+        ring.append(result.to_tick())
         self._completed_probes += 1
         self.metrics.record(result)
 

@@ -14,6 +14,7 @@ services:
       PROBE_LOG_LEVEL: ${PROBE_LOG_LEVEL:-INFO}
       PROBE_LOG_JSONL_PATH: /app/logs/probe-events.jsonl
       PROBE_ENABLE_STREAMS: ${PROBE_ENABLE_STREAMS:-}
+      PROBE_SIMULATOR_URL: http://fault-simulator:8089
     volumes:
       - ./config/targets.yaml:/app/config/targets.yaml:ro
       - probe_logs:/app/logs

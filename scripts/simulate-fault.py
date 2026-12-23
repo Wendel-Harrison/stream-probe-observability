@@ -209,11 +209,20 @@ def build_handler(state: SimulatorState) -> type[BaseHTTPRequestHandler]:
             raw = json.dumps(payload, indent=2).encode("utf-8")
             self._send_bytes(status, "application/json; charset=utf-8", raw)
 
+        def do_OPTIONS(self) -> None:
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Range")
+            self.end_headers()
+
         def _send_bytes(self, status: HTTPStatus, content_type: str, data: bytes) -> None:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-cache")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range")
             self.end_headers()
             self.wfile.write(data)
 

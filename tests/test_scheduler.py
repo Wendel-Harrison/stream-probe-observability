@@ -87,7 +87,16 @@ def test_stall_tracker_never_flags_vod() -> None:
 @respx.mock
 async def test_scheduler_run_once_and_http_endpoints(monkeypatch) -> None:
     master_text = (FIXTURES / "hls_master.m3u8").read_text(encoding="utf-8")
-    media_text = (FIXTURES / "hls_live_seq100.m3u8").read_text(encoding="utf-8")
+    media_text = (
+        "#EXTM3U\n"
+        "#EXT-X-VERSION:4\n"
+        "#EXT-X-TARGETDURATION:2\n"
+        "#EXT-X-MEDIA-SEQUENCE:100\n"
+        "#EXTINF:2.000,\n"
+        "seg_100.ts\n"
+        "#EXTINF:2.000,\n"
+        "seg_102.ts\n"
+    )
 
     respx.get("https://cdn.example.com/live/master.m3u8").mock(
         return_value=httpx.Response(200, text=master_text)
@@ -152,11 +161,30 @@ async def test_scheduler_run_once_and_http_endpoints(monkeypatch) -> None:
             assert resp.status == 200
             assert json.loads(resp.read())["status"] == "ready"
 
+        with urlopen(f"http://127.0.0.1:{port}/") as resp:
+            assert resp.status == 200
+            html = resp.read().decode("utf-8")
+            assert "Stream Probe NOC" in html
+            assert "/static/app.js" in html
+
+        with urlopen(f"http://127.0.0.1:{port}/static/styles.css") as resp:
+            assert resp.status == 200
+            assert "segment-strip" in resp.read().decode("utf-8")
+
         with urlopen(f"http://127.0.0.1:{port}/api/v1/status") as resp:
             assert resp.status == 200
             body = json.loads(resp.read())
             assert body["summary"]["healthy_streams"] == 1
             assert body["streams"][0]["stream"] == "demo-hls"
+            assert "history" not in body["streams"][0]
+
+        with urlopen(f"http://127.0.0.1:{port}/api/v1/history") as resp:
+            assert resp.status == 200
+            hist_body = json.loads(resp.read())
+            assert hist_body["history_capacity"] == 60
+            assert len(hist_body["streams"][0]["history"]) == 1
+            assert hist_body["streams"][0]["history"][0]["state"] == "healthy"
+            assert hist_body["streams"][0]["uptime_percent"] == 100.0
 
         with urlopen(f"http://127.0.0.1:{port}/metrics") as resp:
             assert resp.status == 200

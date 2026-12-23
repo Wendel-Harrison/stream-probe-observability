@@ -58,9 +58,10 @@ Serviços disponíveis após ~15–20s:
 
 | Serviço | URL | Credenciais / Observações |
 | :--- | :--- | :--- |
-| **Dashboard Grafana** | http://localhost:3000 | `admin` / `admin` — abre automaticamente o **Stream Probe — HLS & MPEG-DASH Health Overview** |
+| **NOC Web UI (estilo Touchstream)** | http://localhost:9108 | Barras de segmentos em tempo real, inspetor `ffprobe`, preview `hls.js`/`dash.js` e botões de chaos |
+| **Dashboard Grafana** | http://localhost:3000 | `admin` / `admin` — abre automaticamente o **Stream Probe — HLS & MPEG-DASH Health Overview** + alertas ativos |
 | **Prometheus & Alertas** | http://localhost:9090/alerts | Scrape a cada 10s + 8 regras de alerta ativas |
-| **API JSON de Status** | http://localhost:9108/api/v1/status | Resumo completo de saúde, latências, variantes ABR e codecs `ffprobe` |
+| **APIs JSON ao Vivo** | http://localhost:9108/api/v1/history | Resumo da frota, histórico de 60 segmentos, alertas e codecs `ffprobe` (`/api/v1/status` para snapshot) |
 | **Métricas Prometheus** | http://localhost:9108/metrics | Exposição nativa Prometheus/OpenMetrics |
 | **Healthcheck** | http://localhost:9108/healthz | Probes de liveness (`/healthz`) e readiness (`/readyz`) |
 

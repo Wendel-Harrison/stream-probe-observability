@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import mimetypes
 import os
 import signal
 import sys
@@ -14,7 +15,11 @@ import threading
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.request import Request, urlopen
 
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -25,6 +30,31 @@ from stream_probe.metrics import ProbeMetrics
 from stream_probe.scheduler import ProbeScheduler
 
 logger = logging.getLogger(__name__)
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _proxy_simulator_request(
+    simulator_url: str,
+    path: str,
+    *,
+    method: str = "GET",
+    timeout: float = 2.0,
+) -> tuple[bool, dict[str, Any]]:
+    """Forward a status or mode-change call to the optional local fault simulator."""
+    base = simulator_url.rstrip("/")
+    req = Request(f"{base}{path}", method=method)
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+            return True, payload
+    except HTTPError as exc:
+        try:
+            body = json.loads(exc.read().decode("utf-8"))
+        except Exception:
+            body = {"error": f"Simulator returned HTTP {exc.code}"}
+        return False, body
+    except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return False, {"error": f"Fault simulator unreachable: {exc}"}
 
 
 def create_http_server(
@@ -32,13 +62,21 @@ def create_http_server(
     port: int,
     metrics: ProbeMetrics,
     scheduler: ProbeScheduler,
+    *,
+    simulator_url: str | None = None,
 ) -> ThreadingHTTPServer:
-    """Create a threaded HTTP server exposing /metrics, /healthz, /readyz, and /api/v1/status."""
+    """Create a threaded HTTP server exposing the NOC UI, /metrics, /healthz, and /api/v1/*."""
     started_at = time.time()
+    sim_url = (
+        simulator_url
+        if simulator_url is not None
+        else os.getenv("PROBE_SIMULATOR_URL", "http://127.0.0.1:8089")
+    )
 
     class ProbeHTTPHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
-            path = self.path.split("?", 1)[0]
+            parsed = urlparse(self.path)
+            path = parsed.path
 
             if path == "/metrics":
                 payload = generate_latest(metrics.registry)
@@ -64,17 +102,81 @@ def create_http_server(
                     )
                 return
 
-            if path in {"/", "/api/v1/status"}:
-                self._send_json(HTTPStatus.OK, scheduler.snapshot())
+            if path == "/api/v1/status":
+                self._send_json(HTTPStatus.OK, scheduler.snapshot(include_history=False))
+                return
+
+            if path == "/api/v1/history":
+                self._send_json(HTTPStatus.OK, scheduler.snapshot(include_history=True))
+                return
+
+            if path == "/api/v1/simulator/status":
+                ok, payload = _proxy_simulator_request(sim_url, "/admin/status", method="GET")
+                self._send_json(
+                    HTTPStatus.OK,
+                    {"available": ok, **payload},
+                )
+                return
+
+            if path in {"/", "/index.html"}:
+                self._serve_static_file("index.html")
+                return
+
+            if path.startswith("/static/"):
+                rel_name = path.removeprefix("/static/")
+                self._serve_static_file(rel_name)
                 return
 
             self._send_json(
                 HTTPStatus.NOT_FOUND,
                 {
                     "error": "not_found",
-                    "endpoints": ["/metrics", "/healthz", "/readyz", "/api/v1/status"],
+                    "endpoints": [
+                        "/",
+                        "/metrics",
+                        "/healthz",
+                        "/readyz",
+                        "/api/v1/status",
+                        "/api/v1/history",
+                        "/api/v1/simulator/status",
+                    ],
                 },
             )
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            if parsed.path != "/api/v1/simulator/mode":
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+                return
+
+            params = parse_qs(parsed.query)
+            mode = (params.get("mode") or [""])[0]
+            delay = (params.get("delay") or ["2.5"])[0]
+            if not mode and self.headers.get("Content-Length"):
+                try:
+                    raw_len = int(self.headers["Content-Length"])
+                    body = json.loads(self.rfile.read(raw_len).decode("utf-8"))
+                    mode = str(body.get("mode", ""))
+                    delay = str(body.get("delay", delay))
+                except Exception:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON body"})
+                    return
+
+            query = urlencode({"mode": mode, "delay": delay})
+            ok, payload = _proxy_simulator_request(sim_url, f"/admin/mode?{query}", method="POST")
+            status = HTTPStatus.OK if ok else HTTPStatus.BAD_GATEWAY
+            self._send_json(status, {"available": ok, **payload})
+
+        def _serve_static_file(self, rel_path: str) -> None:
+            candidate = (STATIC_DIR / rel_path).resolve()
+            if not candidate.is_file() or not str(candidate).startswith(str(STATIC_DIR.resolve())):
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": "static_asset_not_found"})
+                return
+            mime_type, _ = mimetypes.guess_type(str(candidate))
+            content_type = mime_type or "application/octet-stream"
+            if content_type.startswith(("text/", "application/javascript")):
+                content_type = f"{content_type}; charset=utf-8"
+            self._send_bytes(HTTPStatus.OK, content_type, candidate.read_bytes())
 
         def _send_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
             encoded = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
@@ -84,6 +186,7 @@ def create_http_server(
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(data)
 

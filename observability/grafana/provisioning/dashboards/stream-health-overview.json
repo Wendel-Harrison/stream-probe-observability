@@ -289,7 +289,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 6 },
+      "gridPos": { "h": 7, "w": 9, "x": 0, "y": 6 },
       "id": 7,
       "options": {
         "colorMode": "background",
@@ -330,7 +330,7 @@
         },
         "overrides": []
       },
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 6 },
+      "gridPos": { "h": 7, "w": 7, "x": 9, "y": 6 },
       "id": 8,
       "options": {
         "displayMode": "gradient",
@@ -350,8 +350,99 @@
           "refId": "A"
         }
       ],
-      "title": "Live Stall Duration (Seconds Without Sequence Advance)",
+      "title": "Live Stall Duration (Seconds)",
       "type": "bargauge"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false },
+          "noValue": "All clear — no active alerts"
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "State" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "firing": { "color": "red", "index": 0, "text": "FIRING" },
+                      "pending": { "color": "yellow", "index": 1, "text": "PENDING" }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Severity" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "critical": { "color": "red", "index": 0, "text": "CRITICAL" },
+                      "warning": { "color": "orange", "index": 1, "text": "WARNING" }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } }
+            ]
+          }
+        ]
+      },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 6 },
+      "id": 16,
+      "options": {
+        "cellHeight": "sm",
+        "footer": { "countRows": false, "fields": "", "reducer": ["sum"], "show": false },
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "ALERTS{alertstate=~\"pending|firing\"}",
+          "format": "table",
+          "instant": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Active Prometheus Alerts",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "domain": true,
+              "environment": true,
+              "instance": true,
+              "job": true,
+              "protocol": true,
+              "resource": true,
+              "service": true,
+              "stream_type": true
+            },
+            "renameByName": {
+              "alertname": "Alert",
+              "alertstate": "State",
+              "severity": "Severity",
+              "stream": "Stream"
+            }
+          }
+        }
+      ],
+      "type": "table"
     },
     {
       "collapsed": false,

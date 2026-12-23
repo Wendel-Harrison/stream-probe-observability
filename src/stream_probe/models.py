@@ -133,6 +133,55 @@ class ProbeResult:
     error_type: str | None = None
     tags: dict[str, str] = field(default_factory=dict)
 
+    def health_state(self, *, warn_latency_seconds: float = 1.5) -> str:
+        """Return normalized NOC health state: healthy, warn, stall, or error."""
+        if self.is_stalled:
+            return "stall"
+        if not self.healthy:
+            return "error"
+        seg_lat = self.segment.latency_seconds if self.segment else 0.0
+        if (
+            self.manifest_latency_seconds >= warn_latency_seconds
+            or seg_lat >= warn_latency_seconds
+            or (
+                self.program_date_time_drift_seconds is not None
+                and self.program_date_time_drift_seconds >= 30.0
+            )
+        ):
+            return "warn"
+        return "healthy"
+
+    def to_tick(self, *, warn_latency_seconds: float = 1.5) -> dict[str, Any]:
+        """Serialize a compact history tick for the NOC segment health strip."""
+        return {
+            "timestamp": round(self.timestamp, 3),
+            "timestamp_utc": datetime.fromtimestamp(self.timestamp, tz=UTC).isoformat(),
+            "state": self.health_state(warn_latency_seconds=warn_latency_seconds),
+            "healthy": self.healthy,
+            "is_stalled": self.is_stalled,
+            "stall_duration_seconds": round(self.stall_duration_seconds, 1),
+            "manifest_status_code": self.manifest_status_code,
+            "manifest_latency_ms": round(self.manifest_latency_seconds * 1000, 1),
+            "segment_status_code": self.segment.status_code if self.segment else None,
+            "segment_latency_ms": (
+                round(self.segment.latency_seconds * 1000, 1) if self.segment else None
+            ),
+            "segment_size_bytes": self.segment.size_bytes if self.segment else 0,
+            "throughput_bps": (
+                round(self.segment.throughput_bps, 0)
+                if self.segment and self.segment.throughput_bps is not None
+                else None
+            ),
+            "media_sequence": self.media_sequence,
+            "pdt_drift_seconds": (
+                round(self.program_date_time_drift_seconds, 1)
+                if self.program_date_time_drift_seconds is not None
+                else None
+            ),
+            "error": self.error,
+            "error_type": self.error_type,
+        }
+
     def to_dict(self) -> dict[str, Any]:
         """Serialize probe result into a JSON-friendly dictionary (no raw bytes)."""
         return {
@@ -142,6 +191,7 @@ class ProbeResult:
             "protocol": self.protocol,
             "stream_type": self.stream_type,
             "healthy": self.healthy,
+            "state": self.health_state(),
             "is_live": self.is_live,
             "is_stalled": self.is_stalled,
             "stall_duration_seconds": round(self.stall_duration_seconds, 2),
