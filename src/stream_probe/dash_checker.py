@@ -156,10 +156,18 @@ def _classify_adaptation_set(aset: ET.Element) -> str:
     mime = (aset.attrib.get("mimeType") or "").lower()
     if content_type in {"video", "audio"}:
         return content_type
+    if content_type in {"image", "text"}:
+        return content_type
     if mime.startswith("video/"):
         return "video"
     if mime.startswith("audio/"):
         return "audio"
+    if mime.startswith(("image/", "text/", "application/")):
+        return "other"
+
+    for prop in _find_children(aset, "EssentialProperty"):
+        if "trickmode" in (prop.attrib.get("schemeIdUri") or "").lower():
+            return "other"
 
     for rep in _find_children(aset, "Representation"):
         rep_mime = (rep.attrib.get("mimeType") or "").lower()
@@ -167,6 +175,8 @@ def _classify_adaptation_set(aset: ET.Element) -> str:
             return "video"
         if rep_mime.startswith("audio/"):
             return "audio"
+        if rep_mime.startswith(("image/", "text/", "application/")):
+            return "other"
         if rep.attrib.get("width") or rep.attrib.get("height"):
             return "video"
         if rep.attrib.get("audioSamplingRate"):

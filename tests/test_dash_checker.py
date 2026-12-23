@@ -174,3 +174,46 @@ async def test_check_dash_http_404_manifest() -> None:
     assert result.healthy is False
     assert result.manifest_status_code == 404
     assert result.error_type == "http_error"
+
+
+@respx.mock
+async def test_check_dash_ignores_image_jpeg_thumbnail_adaptation_set() -> None:
+    mpd_text = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="dynamic" publishTime="2026-12-23T02:28:12Z">'
+        '<Period id="1" start="PT0S">'
+        '<AdaptationSet mimeType="video/mp4">'
+        '<SegmentTemplate timescale="10000000" media="$RepresentationID$/Segment-$Time$.m4v" initialization="$RepresentationID$/init.m4i">'
+        '<SegmentTimeline><S t="500000000" d="20000000" r="2" /></SegmentTimeline>'
+        "</SegmentTemplate>"
+        '<Representation id="stream_01" width="1024" height="576" bandwidth="2240000" codecs="avc1.4d401f" />'
+        '<Representation id="stream_02" width="1920" height="1080" bandwidth="7000000" codecs="avc1.4d4028" />'
+        "</AdaptationSet>"
+        '<AdaptationSet mimeType="image/jpeg">'
+        '<SegmentTemplate timescale="10000000" media="$RepresentationID$/Segment-$Time$.jpg">'
+        '<SegmentTimeline><S t="500000000" d="20000000" r="2" /></SegmentTimeline>'
+        "</SegmentTemplate>"
+        '<Representation id="thumbs" width="256" height="144" bandwidth="12000" />'
+        "</AdaptationSet>"
+        "</Period></MPD>"
+    )
+    respx.get("https://cdn.example.com/ll/manifest.mpd").mock(
+        return_value=httpx.Response(200, text=mpd_text)
+    )
+    video_route = respx.get("https://cdn.example.com/ll/stream_01/Segment-540000000.m4v").mock(
+        return_value=httpx.Response(200, content=b"h264-segment")
+    )
+
+    target = StreamTarget(
+        name="ll-dash-test",
+        url="https://cdn.example.com/ll/manifest.mpd",
+        protocol="dash",
+        variant_selection="lowest",
+    )
+    async with httpx.AsyncClient() as client:
+        result = await check_dash_stream(client, target, GlobalConfig())
+
+    assert result.healthy is True
+    assert video_route.called
+    assert result.abr_variants_count == 2  # Excludes image/jpeg thumbnail track
+    assert result.media_sequence == 27  # 540000000 // 20000000
