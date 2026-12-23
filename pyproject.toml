@@ -1,0 +1,81 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stream-probe-observability"
+version = "0.1.0"
+description = "Async HLS & MPEG-DASH stream health monitor with ffprobe inspection, Prometheus metrics, and Observability-as-Code Grafana dashboards."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Wendel Harrison" },
+]
+keywords = [
+  "streaming",
+  "hls",
+  "mpeg-dash",
+  "observability",
+  "prometheus",
+  "grafana",
+  "ffprobe",
+  "ott",
+  "devops",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Video",
+  "Topic :: System :: Monitoring",
+]
+dependencies = [
+  "httpx>=0.27.0,<1.0.0",
+  "m3u8>=6.0.0,<7.0.0",
+  "prometheus-client>=0.21.0,<1.0.0",
+  "pydantic>=2.9.0,<3.0.0",
+  "PyYAML>=6.0.2,<7.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0,<10.0.0",
+  "pytest-asyncio>=0.24.0,<2.0.0",
+  "pytest-cov>=6.0.0,<8.0.0",
+  "respx>=0.21.1,<1.0.0",
+  "ruff>=0.8.0,<1.0.0",
+]
+
+[project.scripts]
+stream-probe = "stream_probe.main:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stream_probe"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra -q"
+
+[tool.coverage.run]
+source = ["stream_probe"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

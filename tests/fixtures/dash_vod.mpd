@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT600S">
+  <BaseURL>./</BaseURL>
+  <Period>
+    <AdaptationSet mimeType="video/mp4" contentType="video">
+      <SegmentTemplate duration="120" timescale="30" media="$RepresentationID$/$RepresentationID$_$Number$.m4v" startNumber="1" initialization="$RepresentationID$/$RepresentationID$_0.m4v" />
+      <Representation id="bbb_360p" bandwidth="800000" width="640" height="360" codecs="avc1.64001e" />
+      <Representation id="bbb_720p" bandwidth="2500000" width="1280" height="720" codecs="avc1.64001f" />
+    </AdaptationSet>
+    <AdaptationSet mimeType="audio/mp4" contentType="audio">
+      <SegmentTemplate duration="192512" timescale="48000" media="$RepresentationID$/$RepresentationID$_$Number$.m4a" startNumber="1" initialization="$RepresentationID$/$RepresentationID$_0.m4a" />
+      <Representation id="bbb_a64k" bandwidth="67071" audioSamplingRate="48000" codecs="mp4a.40.5" />
+    </AdaptationSet>
+  </Period>
+</MPD>

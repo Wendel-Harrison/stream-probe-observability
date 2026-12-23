@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011"
+     type="dynamic"
+     availabilityStartTime="1970-01-01T00:00:00Z"
+     publishTime="2026-12-22T20:00:10Z"
+     minimumUpdatePeriod="PT2S"
+     maxSegmentDuration="PT2S">
+  <Period id="1" start="PT0S">
+    <BaseURL>dash/</BaseURL>
+    <AdaptationSet id="1" contentType="audio" mimeType="audio/mp4" codecs="mp4a.40.2">
+      <SegmentTemplate timescale="48000" startNumber="500" initialization="live-$RepresentationID$.dash" media="live-$RepresentationID$-$Time$.dash">
+        <SegmentTimeline>
+          <S t="1000000" d="96000" r="2" />
+        </SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="audio_64k" bandwidth="64000" />
+    </AdaptationSet>
+    <AdaptationSet id="2" contentType="video" mimeType="video/mp4" codecs="avc1.42C01F">
+      <SegmentTemplate timescale="1000" startNumber="500" initialization="live-$RepresentationID$.dash" media="live-$RepresentationID$-$Time$.dash">
+        <SegmentTimeline>
+          <S t="50000" d="2000" r="2" />
+        </SegmentTimeline>
+      </SegmentTemplate>
+      <Representation id="video_500k" bandwidth="500000" width="1280" height="720" />
+      <Representation id="video_1500k" bandwidth="1500000" width="1920" height="1080" />
+    </AdaptationSet>
+  </Period>
+</MPD>

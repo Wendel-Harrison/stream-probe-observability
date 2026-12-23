@@ -1,0 +1,99 @@
+groups:
+  - name: stream_probe_health
+    interval: 10s
+    rules:
+      - alert: StreamDown
+        expr: stream_probe_up == 0
+        for: 30s
+        labels:
+          severity: critical
+          domain: streaming
+        annotations:
+          summary: "Stream {{ $labels.stream }} ({{ $labels.protocol }}) is DOWN"
+          description: >-
+            Stream {{ $labels.stream }} ({{ $labels.protocol }} / {{ $labels.stream_type }})
+            has been unhealthy for more than 30 seconds. Check manifest availability,
+            segment HTTP status codes, and live stall status.
+
+      - alert: StreamStalled
+        expr: stream_probe_live_stalled == 1
+        for: 15s
+        labels:
+          severity: critical
+          domain: streaming
+        annotations:
+          summary: "Live stream {{ $labels.stream }} manifest is STALLED"
+          description: >-
+            Live stream {{ $labels.stream }} ({{ $labels.protocol }}) has stopped advancing
+            its media sequence / live segment index for
+            {{ with query (printf "stream_probe_stall_duration_seconds{stream='%s'}" $labels.stream) }}{{ . | first | value | humanizeDuration }}{{ end }}.
+
+      - alert: HighManifestLatency
+        expr: stream_probe_manifest_latency_seconds > 1.5
+        for: 1m
+        labels:
+          severity: warning
+          domain: streaming
+        annotations:
+          summary: "High manifest fetch latency on {{ $labels.stream }}"
+          description: >-
+            Manifest latency for {{ $labels.stream }} ({{ $labels.protocol }}) has exceeded 1.5s
+            for over 1 minute (current value: {{ $value | printf "%.2f" }}s).
+
+      - alert: HighSegmentLatency
+        expr: stream_probe_segment_latency_seconds > 2.0
+        for: 1m
+        labels:
+          severity: warning
+          domain: streaming
+        annotations:
+          summary: "High media segment latency on {{ $labels.stream }}"
+          description: >-
+            Segment download latency for {{ $labels.stream }} ({{ $labels.protocol }}) has exceeded
+            2.0s for over 1 minute (current value: {{ $value | printf "%.2f" }}s).
+
+      - alert: HttpErrorSpike
+        expr: sum by (stream, protocol, resource) (increase(stream_probe_http_requests_total{status_class=~"4xx|5xx|error"}[5m])) >= 3
+        for: 30s
+        labels:
+          severity: warning
+          domain: streaming
+        annotations:
+          summary: "HTTP error spike on {{ $labels.stream }} ({{ $labels.resource }})"
+          description: >-
+            Detected {{ $value | printf "%.0f" }} non-2xx/network errors in the last 5 minutes
+            fetching {{ $labels.resource }} for {{ $labels.stream }} ({{ $labels.protocol }}).
+
+      - alert: MissingAudioTrack
+        expr: stream_probe_up == 1 and on(stream, protocol) stream_probe_media_has_audio == 0
+        for: 2m
+        labels:
+          severity: warning
+          domain: media-quality
+        annotations:
+          summary: "Missing audio track detected on {{ $labels.stream }}"
+          description: >-
+            ffprobe inspection reports no audio stream on {{ $labels.stream }} ({{ $labels.protocol }})
+            while the manifest remains reachable.
+
+      - alert: HighLiveEdgeDrift
+        expr: stream_probe_program_date_time_drift_seconds > 30
+        for: 1m
+        labels:
+          severity: warning
+          domain: streaming
+        annotations:
+          summary: "High live-edge drift on {{ $labels.stream }}"
+          description: >-
+            EXT-X-PROGRAM-DATE-TIME live edge drift on {{ $labels.stream }} exceeds 30s
+            (current: {{ $value | printf "%.1f" }}s).
+
+      - alert: ProbeExporterDown
+        expr: up{job="stream-probe"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          domain: observability
+        annotations:
+          summary: "stream-probe exporter is unreachable"
+          description: "Prometheus cannot scrape stream-probe:9108 for more than 30 seconds."
