@@ -527,7 +527,12 @@
 
     if (selected.protocol === "hls") {
       if (window.Hls && window.Hls.isSupported()) {
-        const hls = new window.Hls({ lowLatencyMode: true, maxBufferLength: 10 });
+        const hls = new window.Hls({
+          lowLatencyMode: false,
+          liveSyncDurationCount: 2,
+          liveMaxLatencyDurationCount: 6,
+          maxBufferLength: 12,
+        });
         state.player.hlsInstance = hls;
         hls.loadSource(url);
         hls.attachMedia(el.previewVideo);
