@@ -171,6 +171,14 @@ async def test_scheduler_run_once_and_http_endpoints(monkeypatch) -> None:
             assert resp.status == 200
             assert "segment-strip" in resp.read().decode("utf-8")
 
+        with urlopen(f"http://127.0.0.1:{port}/static/logo.svg") as resp:
+            assert resp.status == 200
+            assert "<svg" in resp.read().decode("utf-8")
+
+        with urlopen(f"http://127.0.0.1:{port}/favicon.ico") as resp:
+            assert resp.status == 200
+            assert "<svg" in resp.read().decode("utf-8")
+
         with urlopen(f"http://127.0.0.1:{port}/api/v1/status") as resp:
             assert resp.status == 200
             body = json.loads(resp.read())

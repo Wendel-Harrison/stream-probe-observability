@@ -122,6 +122,10 @@ def create_http_server(
                 self._serve_static_file("index.html")
                 return
 
+            if path == "/favicon.ico":
+                self._serve_static_file("logo.svg")
+                return
+
             if path.startswith("/static/"):
                 rel_name = path.removeprefix("/static/")
                 self._serve_static_file(rel_name)
@@ -172,10 +176,18 @@ def create_http_server(
             if not candidate.is_file() or not str(candidate).startswith(str(STATIC_DIR.resolve())):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": "static_asset_not_found"})
                 return
-            mime_type, _ = mimetypes.guess_type(str(candidate))
-            content_type = mime_type or "application/octet-stream"
-            if content_type.startswith(("text/", "application/javascript")):
-                content_type = f"{content_type}; charset=utf-8"
+            known_types = {
+                ".html": "text/html; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
+                ".js": "application/javascript; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".ico": "image/x-icon",
+            }
+            content_type = known_types.get(candidate.suffix.lower())
+            if content_type is None:
+                mime_type, _ = mimetypes.guess_type(str(candidate))
+                content_type = mime_type or "application/octet-stream"
             self._send_bytes(HTTPStatus.OK, content_type, candidate.read_bytes())
 
         def _send_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
