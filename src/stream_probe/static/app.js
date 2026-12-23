@@ -356,6 +356,8 @@
     const segPath = segVals
       .map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`)
       .join(" ");
+    const baselineY = (padY + plotH).toFixed(1);
+    const areaPath = `${segPath} L${xAt(segVals.length - 1).toFixed(1)},${baselineY} L${xAt(0).toFixed(1)},${baselineY} Z`;
     const manPath = manVals
       .map((v, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`)
       .join(" ");
@@ -371,10 +373,17 @@
 
     el.latencyChart.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="seg-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2563EB" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#10B981" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
         <line x1="${padX}" y1="${warnY}" x2="${w - padX}" y2="${warnY}" stroke="rgba(217,119,6,0.45)" stroke-dasharray="3 3" stroke-width="1" />
-        <text x="${w - padX}" y="${Math.max(10, Number(warnY) - 3)}" fill="#64748B" font-family="Inter, sans-serif" font-size="9.5" text-anchor="end">1.5 s warn</text>
-        <path d="${manPath}" fill="none" stroke="#94A3B8" stroke-dasharray="4 3" stroke-width="1.3" />
-        <path d="${segPath}" fill="none" stroke="#2563EB" stroke-width="1.8" />
+        <text x="${w - padX}" y="${Math.max(10, Number(warnY) - 3)}" fill="#5C718C" font-family="Inter, sans-serif" font-size="9.5" text-anchor="end">1.5 s warn</text>
+        <path d="${areaPath}" fill="url(#seg-area)" />
+        <path d="${manPath}" fill="none" stroke="#0D9488" stroke-dasharray="4 3" stroke-width="1.3" />
+        <path d="${segPath}" fill="none" stroke="#2563EB" stroke-width="1.9" />
         ${anomalyDots}
       </svg>
     `;

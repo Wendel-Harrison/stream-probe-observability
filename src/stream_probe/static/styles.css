@@ -1,37 +1,54 @@
-/* Clean Light-Mode Operations Console for Stream Probe
- * Calm cool-gray canvas, crisp white cards, familiar Inter typography,
- * generous component separation, compact segment strips, and minimal badge noise.
+/* Stream Probe Operations Console — Fresh Cobalt Blue & Emerald Light Palette
+ * Grounded light-mode workspace with a deep broadcast-blue header, airy sky-ice canvas,
+ * subtle emerald & azure semantic accents, Inter typography, and compact segment strips.
  */
 
 :root {
-  /* Light Surface Palette */
-  --bg-canvas: #f5f7fa;
+  /* Core Palette: Sky-Ice Canvas + Crisp White Surfaces + Cobalt/Emerald Accents */
+  --bg-canvas: #eef4fa;
   --bg-surface: #ffffff;
-  --bg-subtle: #f8fafc;
-  --bg-hover: #f1f5f9;
-  --border-light: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --bg-subtle: #f4f8fd;
+  --bg-hover: #e7f0fb;
+  --border-light: #d7e3f1;
+  --border-strong: #b6cbe3;
 
-  /* Ink & Hierarchy (WCAG AA/AAA on white) */
+  /* Header Brand Surface (Deep Broadcast Cobalt → Teal Navy) */
+  --header-bg: linear-gradient(96deg, #0f2447 0%, #163a70 58%, #10495e 100%);
+  --header-border: rgba(255, 255, 255, 0.12);
+  --header-text: #f8fafc;
+  --header-muted: #bfdbfe;
+
+  /* Ink & Hierarchy (WCAG AA/AAA on light surfaces) */
   --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-secondary: #3b4f6b;
+  --text-muted: #5c718c;
 
-  /* Semantic Status Colors (Tuned for Light Backgrounds) */
-  --status-ok: #16a34a;
-  --status-ok-soft: #f0fdf4;
+  /* Semantic Status Colors (Vivid yet Calm on Light Surfaces) */
+  --status-ok: #059669;
+  --status-ok-bar: #10b981;
+  --status-ok-soft: #ecfdf5;
+  --status-ok-border: #a7f3d0;
+
   --status-warn: #d97706;
   --status-warn-soft: #fffbeb;
+  --status-warn-border: #fde68a;
+
   --status-stall: #ea580c;
   --status-stall-soft: #fff7ed;
+  --status-stall-border: #fed7aa;
+
   --status-error: #dc2626;
   --status-error-soft: #fef2f2;
-  --status-empty: #e2e8f0;
+  --status-error-border: #fecaca;
 
-  /* Interactive Accent */
+  --status-empty: #dce6f2;
+
+  /* Interactive Accents */
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+  --accent-teal: #0d9488;
 
   /* Typography */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -41,8 +58,8 @@
   --header-height: 78px;
   --radius-sm: 6px;
   --radius-md: 10px;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-float: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --shadow-card: 0 1px 3px rgba(15, 36, 71, 0.05), 0 1px 2px rgba(15, 36, 71, 0.03);
+  --shadow-float: 0 12px 30px rgba(15, 36, 71, 0.14);
 }
 
 *,
@@ -75,6 +92,9 @@ body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 65% 38% at 15% 0%, rgba(37, 99, 235, 0.08), transparent 70%),
+    radial-gradient(ellipse 55% 35% at 88% 4%, rgba(16, 185, 129, 0.08), transparent 70%);
   color: var(--text-primary);
   overflow-x: hidden;
 }
@@ -97,8 +117,8 @@ body {
   left: 16px;
   top: -56px;
   z-index: 200;
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--status-ok-bar);
+  color: #052e16;
   font-weight: 600;
   padding: 9px 16px;
   border-radius: var(--radius-sm);
@@ -115,6 +135,10 @@ body {
   outline-offset: 2px;
 }
 
+.topbar :focus-visible {
+  outline-color: #6ee7b7;
+}
+
 .mono {
   font-family: var(--font-mono);
 }
@@ -123,15 +147,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Spacious Header */
+/* Spacious Cobalt-to-Teal Broadcast Header */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 50;
   min-height: var(--header-height);
-  background-color: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border-light);
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: 0 2px 12px rgba(15, 36, 71, 0.14);
 }
 
 .topbar__inner {
@@ -155,11 +179,11 @@ body {
 
 .brand__logo {
   display: block;
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 }
 
 .brand__text {
@@ -175,12 +199,12 @@ body {
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  color: var(--text-primary);
+  color: var(--header-text);
 }
 
 .brand__subtitle {
   font-size: 12.5px;
-  color: var(--text-muted);
+  color: var(--header-muted);
 }
 
 .topbar__controls {
@@ -195,46 +219,58 @@ body {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: #e2e8f0;
 }
 
 .divider-pipe {
-  color: var(--border-strong);
+  color: rgba(191, 219, 254, 0.4);
 }
 
 .live-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--status-ok);
+  background: #4ade80;
   flex-shrink: 0;
 }
 
 .live-dot--active {
-  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
   animation: pulse-tally 2.4s infinite;
 }
 
 .live-dot--paused {
-  background: var(--status-warn);
+  background: #fbbf24;
   animation: none;
 }
 
 .live-dot--stale {
-  background: var(--status-error);
+  background: #f87171;
   animation: none;
 }
 
 @keyframes pulse-tally {
   0% {
-    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45);
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55);
   }
   70% {
-    box-shadow: 0 0 0 6px rgba(22, 163, 74, 0);
+    box-shadow: 0 0 0 6px rgba(74, 222, 128, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
   }
+}
+
+.topbar .btn--secondary {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.topbar .btn--secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
 }
 
 .topbar__links {
@@ -242,7 +278,7 @@ body {
   align-items: center;
   gap: 8px;
   padding-left: 16px;
-  border-left: 1px solid var(--border-light);
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .nav-link {
@@ -251,7 +287,7 @@ body {
   gap: 5px;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  color: #dbeafe;
   text-decoration: none;
   font-size: 13px;
   font-weight: 500;
@@ -259,8 +295,8 @@ body {
 }
 
 .nav-link:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* Buttons */
@@ -285,7 +321,7 @@ body {
 
 .btn:hover {
   background: var(--bg-hover);
-  border-color: #94a3b8;
+  border-color: #93b4db;
 }
 
 .btn:disabled {
@@ -300,20 +336,19 @@ body {
 }
 
 .btn--secondary:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-  border-color: var(--border-strong);
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .btn--primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
+  border-color: transparent;
   color: #ffffff;
 }
 
 .btn--primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
 }
 
 .btn--sm {
@@ -332,7 +367,7 @@ body {
   gap: 24px;
 }
 
-/* Fleet KPI Summary Cards */
+/* Fleet KPI Summary Cards with Subtle Top Color Accents */
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -342,13 +377,19 @@ body {
 .summary-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
+  border-top: 3px solid var(--accent);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  padding: 16px 18px;
+  padding: 15px 18px 16px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+.summary-card:last-child {
+  border-top-color: var(--accent-teal);
+  background: linear-gradient(180deg, #f5fcfa 0%, #ffffff 65%);
 }
 
 .summary-card__label {
@@ -365,26 +406,43 @@ body {
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
-  color: var(--text-primary);
+  color: #1e3a8a;
 }
 
 .summary-card__value--sm {
   font-size: 15px;
   font-weight: 500;
   padding-top: 5px;
-  color: var(--text-secondary);
+  color: #115e59;
+}
+
+.summary-card--ok {
+  border-top-color: var(--status-ok-bar);
+  background: linear-gradient(180deg, #f2fdf7 0%, #ffffff 70%);
 }
 
 .summary-card--ok .summary-card__value {
   color: var(--status-ok);
 }
 
+.summary-card--warn {
+  border-top-color: var(--status-warn);
+}
+
 .summary-card--warn .summary-card__value {
   color: var(--status-warn);
 }
 
+.summary-card--stall {
+  border-top-color: var(--status-stall);
+}
+
 .summary-card--stall .summary-card__value {
   color: var(--status-stall);
+}
+
+.summary-card--error {
+  border-top-color: var(--status-error);
 }
 
 .summary-card--error .summary-card__value {
@@ -394,7 +452,7 @@ body {
 /* Active Incident Banner */
 .incident-banner {
   background: var(--status-error-soft);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--status-error-border);
   border-left: 4px solid var(--status-error);
   border-radius: var(--radius-md);
   padding: 14px 18px;
@@ -499,12 +557,13 @@ body {
 }
 
 .segmented__btn:hover {
-  color: var(--text-primary);
+  color: var(--accent-hover);
 }
 
 .segmented__btn.is-active {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .search-box {
@@ -600,7 +659,7 @@ body {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #0f2447;
 }
 
 .section-heading__desc {
@@ -612,7 +671,7 @@ body {
 .section-heading__count {
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--accent-hover);
   white-space: nowrap;
 }
 
@@ -622,23 +681,24 @@ body {
   gap: 14px;
 }
 
-/* Separated Stream Card (Minimal Chrome, Zero Badge Overload) */
+/* Separated Stream Card */
 .stream-rail {
   padding: 18px 22px 16px;
   background: var(--bg-surface);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .stream-rail:hover {
-  border-color: var(--border-strong);
+  border-color: #93c5fd;
 }
 
 .stream-rail.is-selected {
+  background: linear-gradient(180deg, #f7fbff 0%, #ffffff 100%);
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), var(--shadow-card);
+  box-shadow: inset 3px 0 0 var(--accent), 0 4px 14px rgba(37, 99, 235, 0.08);
 }
 
 .stream-rail__head {
@@ -665,7 +725,7 @@ body {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--text-primary);
+  color: #0f2447;
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
@@ -686,7 +746,7 @@ body {
   transition: color 150ms ease;
 }
 
-/* Plain Status Dot & Text (Replaces Heavy Badges) */
+/* Plain Status Dot & Text */
 .status-dot {
   width: 8px;
   height: 8px;
@@ -694,7 +754,7 @@ body {
   flex-shrink: 0;
 }
 
-.status-dot--healthy { background: var(--status-ok); }
+.status-dot--healthy { background: var(--status-ok-bar); }
 .status-dot--warn { background: var(--status-warn); }
 .status-dot--stall { background: var(--status-stall); }
 .status-dot--error { background: var(--status-error); }
@@ -739,7 +799,7 @@ body {
   color: var(--text-primary);
 }
 
-/* Compact Segment Health Strip ("Pauzinhos" menores e mais refinados) */
+/* Compact Segment Health Strip */
 .segment-strip-wrap {
   display: flex;
   flex-direction: column;
@@ -787,7 +847,7 @@ body {
 
 .tick--healthy {
   height: 100%;
-  background: var(--status-ok);
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
 }
 
 .tick--warn {
@@ -795,7 +855,6 @@ body {
   background: var(--status-warn);
 }
 
-/* Distinct diagonal hatch pattern for Live Stall */
 .tick--stall {
   height: 92%;
   background-color: var(--status-stall);
@@ -822,7 +881,7 @@ body {
   color: var(--text-muted);
 }
 
-/* Right Inspector Panel */
+/* Right Inspector Panel with Subtle Blue-to-Emerald Top Accent */
 .inspector {
   position: sticky;
   top: calc(var(--header-height) + 20px);
@@ -836,8 +895,16 @@ body {
   min-width: 0;
 }
 
+.inspector::before {
+  content: "";
+  display: block;
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(90deg, #2563eb 0%, #10b981 100%);
+}
+
 .inspector__body {
-  padding: 22px;
+  padding: 20px 22px 22px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -867,6 +934,7 @@ body {
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.015em;
+  color: #0f2447;
   word-break: break-word;
 }
 
@@ -881,7 +949,7 @@ body {
 
 .error-callout {
   background: var(--status-error-soft);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--status-error-border);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
   font-size: 13px;
@@ -918,10 +986,10 @@ body {
   margin: 0;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #0f2447;
 }
 
-/* Video Preview Stage (Naturally Dark for Video Contrast) */
+/* Video Preview Stage */
 .player-frame {
   position: relative;
   width: 100%;
@@ -949,7 +1017,7 @@ body {
   justify-content: center;
   gap: 12px;
   padding: 20px;
-  background: #f8fafc;
+  background: linear-gradient(135deg, #eff6ff 0%, #ecfdf5 100%);
   text-align: center;
 }
 
@@ -1014,7 +1082,7 @@ body {
   display: inline-block;
   width: 10px;
   height: 0;
-  border-top: 2px dashed #94a3b8;
+  border-top: 2px dashed var(--accent-teal);
   vertical-align: middle;
   margin-right: 5px;
 }
@@ -1037,7 +1105,7 @@ body {
 /* Telemetry Key-Value Grid */
 .insp-uptime {
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--status-ok);
 }
 
@@ -1075,7 +1143,7 @@ body {
 
 /* Fault Simulator Controls */
 .sim-panel {
-  background: var(--bg-subtle);
+  background: linear-gradient(135deg, #f3f8ff 0%, #f2fcf7 100%);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-sm);
   padding: 14px;
@@ -1090,7 +1158,7 @@ body {
 .sim-panel__desc code {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  color: var(--text-primary);
+  color: #1e3a8a;
 }
 
 .sim-actions {
@@ -1106,8 +1174,8 @@ body {
 .btn--sim-ok:hover,
 .btn--sim-ok.is-current {
   background: var(--status-ok-soft);
-  border-color: var(--status-ok);
-  color: #15803d;
+  border-color: var(--status-ok-bar);
+  color: #047857;
 }
 
 .btn--sim-stall:hover,
@@ -1163,7 +1231,7 @@ body {
 .probe-table th {
   font-weight: 600;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   background: var(--bg-subtle);
 }
 
@@ -1178,14 +1246,14 @@ body {
   font-weight: 500;
 }
 
-/* Floating Tooltip (Light Surface) */
+/* Floating Tooltip */
 .tick-tooltip {
   position: fixed;
   z-index: 150;
   width: 248px;
   padding: 12px 14px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--accent-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-float);
   pointer-events: none;
@@ -1239,7 +1307,7 @@ body {
   border-radius: var(--radius-md);
 }
 
-/* Responsive Breakpoints (1024px, 768px, 390px) */
+/* Responsive Breakpoints */
 @media (max-width: 1080px) {
   .workspace {
     grid-template-columns: 1fr;
